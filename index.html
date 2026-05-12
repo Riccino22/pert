@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PERT Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #0f1117;
+  --surface:  #1a1d27;
+  --surface2: #1f2235;
+  --hover:    #1e2240;
+  --border:   #2a2d3e;
+  --accent:   #7c3aed;
+  --accent2:  #3b82f6;
+  --crit:     #f87171;
+  --ok:       #34d399;
+  --normal:   #818cf8;
+  --text:     #e8dfee;
+  --muted:    #6b7280;
+  --muted2:   #94a3b8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── HEADER ── */
+header {
+  flex-shrink: 0; height: 60px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 24px;
+  background: linear-gradient(to right, #1a0533, #0f1117);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(124,58,237,0.12);
+  z-index: 50;
+}
+.h-brand { font-size: 17px; font-weight: 900; color: white; letter-spacing: -0.02em; text-transform: uppercase; }
+.h-sep   { width: 1px; height: 22px; background: var(--border); margin: 0 14px; }
+.h-sub   { font-size: 12px; font-weight: 600; color: var(--accent); }
+.h-right { display: flex; align-items: center; gap: 6px; }
+.h-tag   { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted2); background: var(--border); padding: 3px 8px; border-radius: 4px; }
+
+/* ── APP BODY ── */
+.app-body { display: flex; flex: 1; overflow: hidden; }
+
+/* ── ASIDE ── */
+aside {
+  width: 340px; flex-shrink: 0;
+  background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.aside-top  { padding: 18px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.aside-mid  { flex: 1; overflow-y: auto; min-height: 0; }
+.aside-foot { padding: 12px 14px; border-top: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
+/* ── SCROLLBARS ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(to bottom, var(--accent), var(--accent2));
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(to bottom, #9d5bff, #60a5fa);
+}
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* ── FORM ── */
+.sec-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 14px; }
+.field { margin-bottom: 10px; }
+.field label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted2); margin-bottom: 4px; }
+input[type=text], input[type=number] {
+  width: 100%; padding: 8px 10px;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 6px; font-size: 13px; color: var(--text);
+  font-family: 'Inter', sans-serif; transition: border-color 0.15s;
+}
+input:focus { outline: none; border-color: var(--accent); }
+input::placeholder { color: #374151; }
+.field-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* Tags */
+.hint { font-size: 10px; color: var(--muted); margin-top: 4px; }
+.tag-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-height: 4px; }
+.tag { padding: 2px 8px; background: rgba(124,58,237,0.15); border: 1px solid rgba(124,58,237,0.3); border-radius: 12px; font-size: 10px; font-weight: 700; color: var(--accent); cursor: pointer; transition: background 0.1s; }
+.tag:hover { background: rgba(124,58,237,0.3); }
+
+/* Buttons */
+.btn { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700; font-family: 'Inter', sans-serif; letter-spacing: 0.02em; transition: all 0.15s; }
+.btn:active { transform: scale(0.97); }
+.btn-add {
+  width: 100%; margin-top: 6px;
+  background: linear-gradient(to right, var(--accent), var(--accent2));
+  color: white; box-shadow: 0 0 14px rgba(124,58,237,0.4);
+}
+.btn-add:hover { box-shadow: 0 0 22px rgba(124,58,237,0.6); }
+.btn-run {
+  width: 100%; background: transparent;
+  border: 1px solid var(--border); color: var(--text);
+  padding: 10px; font-size: 13px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn-run:hover { background: var(--hover); border-color: var(--accent); }
+.btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted2); flex: 1; }
+.btn-ghost:hover { background: var(--hover); color: var(--text); }
+.btn-2col { display: flex; gap: 6px; margin-top: 6px; }
+.btn-del { background: transparent; border: none; color: #374151; cursor: pointer; font-size: 14px; padding: 2px 6px; line-height: 1; transition: color 0.15s; font-family: 'Inter', sans-serif; }
+.btn-del:hover { color: var(--crit); }
+
+/* Upload */
+.upload-area {
+  border: 2px dashed var(--border); border-radius: 6px;
+  padding: 10px; text-align: center; cursor: pointer;
+  color: var(--muted); font-size: 11px; margin-top: 8px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.upload-area:hover { border-color: var(--accent); background: rgba(124,58,237,0.08); color: var(--accent); }
+.upload-area svg { display: block; margin: 0 auto 3px; }
+.btn-dl { background: transparent; color: var(--muted); border: 1px solid var(--border); font-size: 10px; padding: 5px 10px; width: 100%; margin-top: 6px; font-family: 'Inter', sans-serif; border-radius: 4px; cursor: pointer; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 700; }
+.btn-dl:hover { color: var(--text); background: var(--hover); }
+
+/* Activity table in sidebar */
+.act-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.act-table thead { position: sticky; top: 0; z-index: 1; }
+.act-table th { background: var(--border); padding: 8px 12px; text-align: left; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #cbd5e1; }
+.act-table td { padding: 7px 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+.act-table tr:nth-child(odd)  td { background: var(--surface); }
+.act-table tr:nth-child(even) td { background: var(--surface2); }
+.act-table tr:hover td { background: var(--hover); }
+.empty-cell { color: var(--muted); text-align: center; padding: 28px 12px !important; font-size: 12px; }
+
+/* ── MAIN ── */
+main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); min-width: 0; }
+
+/* Diagram */
+.diagram-wrap {
+  flex: 1; overflow: auto; min-height: 0;
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.svg-empty {
+  display: flex; align-items: center; justify-content: center;
+  height: 100%; min-height: 300px; color: var(--muted); font-size: 14px;
+  flex-direction: column; gap: 10px; text-align: center;
+}
+
+/* ── RESULTS PANEL ── */
+#resultsPanel {
+  flex-shrink: 0;
+  display: none;
+  flex-direction: column;
+  height: 280px;
+  border-top: 1px solid var(--border);
+  overflow: hidden;
+}
+#resultsPanel.visible   { display: flex; }
+#resultsPanel.collapsed { height: 36px; }
+
+.res-handle {
+  height: 36px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 14px;
+  background: var(--surface2);
+  cursor: ns-resize; user-select: none;
+  border-bottom: 1px solid var(--border);
+}
+.res-handle-grip { display: flex; flex-direction: column; gap: 2.5px; opacity: 0.35; flex-shrink: 0; }
+.res-handle-grip span { display: block; width: 16px; height: 2px; background: var(--muted2); border-radius: 1px; }
+.res-handle-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #cbd5e1; flex-shrink: 0; }
+.res-handle-sep { width: 1px; height: 16px; background: var(--border); flex-shrink: 0; }
+.res-handle-stats { flex: 1; display: flex; gap: 16px; }
+.rhs-item { font-size: 10px; color: var(--muted); }
+.rhs-item strong { color: var(--text); font-weight: 700; }
+.res-toggle {
+  background: transparent; border: 1px solid var(--border); color: var(--muted2);
+  width: 22px; height: 22px; border-radius: 4px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s; flex-shrink: 0;
+}
+.res-toggle:hover { background: var(--hover); color: var(--text); border-color: var(--accent); }
+
+#resultsArea {
+  flex: 1; display: flex; gap: 10px; padding: 10px;
+  overflow: hidden; min-height: 0;
+}
+.res-block {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; min-width: 0;
+}
+.res-block-hd {
+  padding: 7px 14px; background: var(--border); flex-shrink: 0;
+  font-size: 10px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.08em; color: #cbd5e1;
+}
+.res-block-body { flex: 1; overflow: auto; }
+
+.res-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.res-table th { padding: 6px 10px; text-align: center; color: var(--muted); font-size: 10px; text-transform: uppercase; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); }
+.res-table td { padding: 6px 10px; text-align: center; color: var(--text); border-bottom: 1px solid rgba(42,45,62,0.6); }
+.res-table tr:hover td { background: var(--hover); }
+.res-table tr.crit td { background: rgba(248,113,113,0.07); }
+.res-table tr.crit td:first-child { border-left: 3px solid var(--crit); }
+
+.ve { color: var(--ok);   font-weight: 700; }
+.vl { color: var(--crit); font-weight: 700; }
+.vb { font-weight: 700; }
+
+.badge { display: inline-block; padding: 2px 7px; border-radius: 20px; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.badge-crit { background: rgba(248,113,113,0.2); color: var(--crit); }
+.badge-ok   { background: rgba(52,211,153,0.15); color: var(--ok); }
+
+/* Paths column */
+.paths-col { display: flex; flex-direction: column; gap: 7px; overflow-y: auto; padding: 2px; }
+.path-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 9px 12px; flex-shrink: 0; }
+.path-card.crit { background: #2a1a1a; border-color: transparent; border-left: 3px solid var(--crit); }
+.path-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.path-title { font-weight: 800; font-size: 11px; }
+.path-title.crit { color: var(--crit); }
+.path-badge { font-size: 9px; font-weight: 800; text-transform: uppercase; background: var(--crit); color: white; padding: 1px 6px; border-radius: 20px; letter-spacing: 0.04em; }
+.path-meta { font-size: 10px; color: var(--muted); display: flex; gap: 12px; }
+.path-meta strong { color: var(--text); }
+.path-nodes { font-family: 'Courier New', monospace; font-size: 10px; color: #4b5563; margin-top: 3px; }
+
+.foot-note { font-size: 10px; color: var(--muted); padding: 6px 10px; }
+
+/* ── FLOATING WIDGET ── */
+#floatInfo {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px 20px;
+  display: none; align-items: center; gap: 20px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(124,58,237,0.1);
+  z-index: 100; pointer-events: none;
+}
+.fi-sep   { width: 1px; height: 30px; background: var(--border); }
+.fi-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 2px; }
+.fi-val   { font-size: 20px; font-weight: 900; color: white; line-height: 1; }
+.fi-val.green { color: var(--ok); }
+.fi-val.red   { color: var(--crit); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div style="display:flex;align-items:center">
+    <span class="h-brand">PERT Analyzer</span>
+    <div class="h-sep"></div>
+    <span class="h-sub">AOA &mdash; Actividad en Arco</span>
+  </div>
+  <div class="h-right">
+    <span class="h-tag">Early / Late time</span>
+    <span class="h-tag">Camino cr&iacute;tico</span>
+    <span class="h-tag">Holguras</span>
+  </div>
+</header>
+
+<div class="app-body">
+
+  <!-- ASIDE -->
+  <aside>
+    <div class="aside-top">
+      <div class="sec-title">Configuraci&oacute;n del proyecto</div>
+
+      <div class="field">
+        <label>Nombre de actividad</label>
+        <input type="text" id="iName" placeholder="Ej: A, Excavar, Tarea-1" maxlength="20">
+      </div>
+      <div class="field field-2col">
+        <div>
+          <label>Duraci&oacute;n</label>
+          <input type="number" id="iDur" placeholder="0" min="0" step="0.5">
+        </div>
+        <div>
+          <label>Predecesoras</label>
+          <input type="text" id="iPreds" placeholder="A, B">
+        </div>
+      </div>
+      <div class="hint">Actividades disponibles (clic para insertar):</div>
+      <div class="tag-list" id="tagList"></div>
+
+      <button class="btn btn-add" onclick="addActivity()">+ Agregar actividad</button>
+
+      <div class="upload-area" onclick="document.getElementById('csvInput').click()" style="margin-top:10px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        Subir archivo CSV
+        <div style="font-size:9px;margin-top:2px;opacity:0.6">nombre, duración, predecesoras</div>
+      </div>
+      <input type="file" id="csvInput" accept=".csv,.txt" style="display:none" onchange="handleCSV(event)">
+      <button class="btn-dl" onclick="downloadTemplate()">&#8595; Descargar plantilla CSV</button>
+    </div>
+
+    <!-- Activity list -->
+    <div class="aside-mid">
+      <table class="act-table">
+        <thead><tr><th>Act.</th><th>Dur.</th><th>Predecesoras</th><th></th></tr></thead>
+        <tbody id="actList">
+          <tr><td colspan="4" class="empty-cell">Sin actividades a&uacute;n</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="aside-foot">
+      <button class="btn btn-run" onclick="run()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
+        Generar Diagrama
+      </button>
+      <div class="btn-2col">
+        <button class="btn btn-ghost" onclick="loadExample()">Ejemplo</button>
+        <button class="btn btn-ghost" onclick="clearAll()">&#10006; Limpiar</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main>
+    <div class="diagram-wrap" id="svgWrap">
+      <div class="svg-empty">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.2">
+          <circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/>
+        </svg>
+        <span>Agrega actividades y pulsa <strong>Generar Diagrama</strong></span>
+        <span style="font-size:12px;color:#374151">
+          Nodo: <span style="color:var(--ok)">ES</span> | N&uacute;m | <span style="color:var(--crit)">LS</span>
+          &nbsp;&bull;&nbsp;
+          <span style="color:var(--crit)">&#8594;</span> cr&iacute;tico &nbsp;
+          <span style="color:var(--normal)">&#8594;</span> normal &nbsp;
+          <span style="color:#374151">- - &gt;</span> ficticia
+        </span>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="resultsPanel">
+    <div class="res-handle" id="resHandle">
+      <div class="res-handle-grip"><span></span><span></span><span></span></div>
+      <span class="res-handle-title">Resultados</span>
+      <div class="res-handle-sep"></div>
+      <div class="res-handle-stats" id="handleStats"></div>
+      <button class="res-toggle" id="resToggle" onclick="toggleResults()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6,9 12,15 18,9"/></svg>
+      </button>
+    </div>
+    <div id="resultsArea">
+      <div class="res-block" style="width:190px;flex-shrink:0">
+        <div class="res-block-hd">Nodos</div>
+        <div class="res-block-body">
+          <table class="res-table">
+            <thead><tr><th>Nodo</th><th>TE</th><th>TL</th><th>Holg.</th><th></th></tr></thead>
+            <tbody id="nodeTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="res-block" style="flex:1;min-width:0">
+        <div class="res-block-hd">Actividades</div>
+        <div class="res-block-body">
+          <table class="res-table">
+            <thead><tr><th>Act.</th><th>Dur</th><th>IC</th><th>TC</th><th>IT</th><th>TT</th><th>Holg.</th></tr></thead>
+            <tbody id="actTbody"></tbody>
+          </table>
+          <p class="foot-note">IC=Inicio Cercano &bull; TC=T&eacute;rm. Cercano &bull; IT=Inicio Tard&iacute;o &bull; TT=T&eacute;rm. Tard&iacute;o</p>
+        </div>
+      </div>
+
+      <div class="res-block" style="width:260px;flex-shrink:0">
+        <div class="res-block-hd">Rutas</div>
+        <div class="res-block-body">
+          <div class="paths-col" id="pathsGrid" style="padding:8px"></div>
+        </div>
+      </div>
+    </div>
+    </div><!-- /#resultsPanel -->
+  </main>
+</div>
+
+<!-- FLOATING WIDGET -->
+<div id="floatInfo">
+  <div>
+    <div class="fi-label">Duraci&oacute;n</div>
+    <div class="fi-val green" id="fiDuration">—</div>
+  </div>
+  <div class="fi-sep"></div>
+  <div>
+    <div class="fi-label">C. Cr&iacute;ticos</div>
+    <div class="fi-val red" id="fiCrit">—</div>
+  </div>
+  <div class="fi-sep"></div>
+  <div>
+    <div class="fi-label">Rutas</div>
+    <div class="fi-val" id="fiRoutes">—</div>
+  </div>
+</div>
+
+<script>
+/* ─── STATE ──────────────────────────────────────────── */
+let activities = [];
+let uid = 1;
+
+/* ─── ACTIVITY MANAGEMENT ────────────────────────────── */
+function addActivity() {
+  const name     = document.getElementById('iName').value.trim();
+  const dur      = parseFloat(document.getElementById('iDur').value);
+  const predsRaw = document.getElementById('iPreds').value.trim();
+
+  if (!name)             { alert('Ingrese el nombre de la actividad.'); return; }
+  if (activities.some(a => a.name === name))
+                         { alert(`Ya existe una actividad llamada "${name}".`); return; }
+  if (isNaN(dur)||dur<0) { alert('Ingrese una duración válida (número ≥ 0).'); return; }
+
+  const predecessors = predsRaw
+    ? predsRaw.split(',').map(s => s.trim()).filter(Boolean)
+    : [];
+
+  if (predecessors.includes(name)) { alert('Una actividad no puede precederse a sí misma.'); return; }
+
+  activities.push({ id: uid++, name, duration: dur, predecessors });
+  renderActList();
+
+  document.getElementById('iName').value   = '';
+  document.getElementById('iDur').value    = '';
+  document.getElementById('iPreds').value  = '';
+  document.getElementById('iName').focus();
+}
+
+function removeActivity(id) {
+  const removed = activities.find(a => a.id === id);
+  activities = activities.filter(a => a.id !== id);
+  if (removed) activities.forEach(a => { a.predecessors = a.predecessors.filter(p => p !== removed.name); });
+  renderActList();
+}
+
+function clearAll() {
+  activities = []; uid = 1;
+  renderActList();
+  document.getElementById('svgWrap').innerHTML =
+    '<div class="svg-empty"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg><span>Agrega actividades y pulsa <strong>Generar Diagrama</strong></span></div>';
+  const panel = document.getElementById('resultsPanel');
+  panel.classList.remove('visible', 'collapsed');
+  document.getElementById('floatInfo').style.display = 'none';
+}
+
+function renderActList() {
+  const tl = document.getElementById('tagList');
+  tl.innerHTML = activities.map(a =>
+    `<span class="tag" onclick="insertPred('${esc(a.name)}')">${esc(a.name)}</span>`
+  ).join('');
+
+  const tb = document.getElementById('actList');
+  if (!activities.length) {
+    tb.innerHTML = '<tr><td colspan="4" class="empty-cell">Sin actividades aún</td></tr>';
+    return;
+  }
+  tb.innerHTML = activities.map(a =>
+    `<tr>
+      <td><strong>${esc(a.name)}</strong></td>
+      <td>${a.duration}</td>
+      <td style="color:var(--muted);font-size:11px">${a.predecessors.length ? esc(a.predecessors.join(', ')) : '—'}</td>
+      <td><button class="btn-del" onclick="removeActivity(${a.id})">&#10006;</button></td>
+    </tr>`
+  ).join('');
+}
+
+function insertPred(name) {
+  const f = document.getElementById('iPreds');
+  const cur = f.value.trim();
+  const parts = cur ? cur.split(',').map(s => s.trim()).filter(Boolean) : [];
+  if (!parts.includes(name)) parts.push(name);
+  f.value = parts.join(', ');
+  f.focus();
+}
+
+function loadExample() {
+  activities = []; uid = 1;
+  [
+    { name:'A', duration:6,  predecessors:[] },
+    { name:'B', duration:4,  predecessors:[] },
+    { name:'C', duration:5,  predecessors:['A'] },
+    { name:'D', duration:7,  predecessors:['B'] },
+    { name:'E', duration:11, predecessors:['A'] },
+    { name:'F', duration:4,  predecessors:['C','D'] },
+  ].forEach(e => activities.push({ id: uid++, ...e }));
+  renderActList();
+  run();
+}
+
+/* ─── CSV IMPORT / EXPORT ────────────────────────────── */
+function handleCSV(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  const reader = new FileReader();
+  reader.onload = e => parseAndLoadCSV(e.target.result);
+  reader.readAsText(file, 'UTF-8');
+}
+
+function parseAndLoadCSV(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) { alert('El archivo CSV está vacío.'); return; }
+
+  const delim = lines[0].includes(';') ? ';' : ',';
+  const loaded = [];
+  for (const line of lines) {
+    const cols = splitCSVLine(line, delim);
+    if (cols.length < 2) continue;
+    const name = cols[0].trim();
+    const dur  = parseFloat(cols[1]);
+    if (!name || isNaN(dur)) continue;
+    const predsRaw = (cols[2] || '').trim();
+    const preds = predsRaw ? predsRaw.split(/[,|; ]+/).map(s => s.trim()).filter(Boolean) : [];
+    loaded.push({ name, duration: dur, predecessors: preds });
+  }
+
+  if (!loaded.length) { alert('No se encontraron actividades válidas.\nFormato: nombre,duración,predecesoras'); return; }
+  const names = loaded.map(a => a.name);
+  if (new Set(names).size !== names.length) { alert('El CSV tiene nombres duplicados.'); return; }
+
+  activities = []; uid = 1;
+  loaded.forEach(r => activities.push({ id: uid++, ...r }));
+  renderActList();
+}
+
+function splitCSVLine(line, delim) {
+  const cols = []; let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { inQ = !inQ; }
+    else if (ch === delim && !inQ) { cols.push(cur); cur = ''; }
+    else { cur += ch; }
+  }
+  cols.push(cur);
+  return cols;
+}
+
+function downloadTemplate() {
+  const rows = ['nombre,duracion,predecesoras','A,6,','B,4,','C,5,A','D,7,B','E,11,A','"F",4,"C,D"'];
+  const blob = new Blob([rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = Object.assign(document.createElement('a'), { href: url, download: 'plantilla-pert.csv' });
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ─── BUILD AOA FROM PRECEDENCES ─────────────────────── */
+function buildAOA(acts) {
+  const nameSet = new Set(acts.map(a => a.name));
+  for (const a of acts) {
+    for (const p of a.predecessors) {
+      if (!nameSet.has(p)) { alert(`La actividad "${a.name}" tiene como predecesora "${p}", que no existe.`); return null; }
+    }
+  }
+
+  const isPred = new Set();
+  acts.forEach(a => a.predecessors.forEach(p => isPred.add(p)));
+  const sinks = acts.filter(a => !isPred.has(a.name));
+
+  if (sinks.length === 0) { alert('No se encontró una actividad final. Verifique que no haya ciclos.'); return null; }
+
+  const directSink = sinks.reduce((best, a) => a.duration >= best.duration ? a : best, sinks[0]);
+  const otherSinks = sinks.filter(a => a !== directSink);
+
+  let nc = 1;
+  const SRC = nc++;
+  const endOf = {};
+  acts.forEach(a => { if (a !== directSink) endOf[a.name] = nc++; });
+  const SINK = nc++;
+  endOf[directSink.name] = SINK;
+
+  const startOf = {}, dummies = [], mergeOf = {};
+  acts.forEach(a => {
+    const preds = [...a.predecessors].sort();
+    if (preds.length === 0) { startOf[a.name] = SRC; }
+    else if (preds.length === 1) { startOf[a.name] = endOf[preds[0]]; }
+    else {
+      const key = preds.join('|');
+      if (!mergeOf[key]) { mergeOf[key] = nc++; preds.forEach(p => dummies.push({ from: endOf[p], to: mergeOf[key], duration: 0 })); }
+      startOf[a.name] = mergeOf[key];
+    }
+  });
+  otherSinks.forEach(a => dummies.push({ from: endOf[a.name], to: SINK, duration: 0 }));
+
+  const edges = [
+    ...acts.map(a => ({ id: a.id, name: a.name, from: startOf[a.name], to: endOf[a.name], duration: a.duration, isDummy: false })),
+    ...dummies.map((d, i) => ({ id: `dum_${i}`, name: '', from: d.from, to: d.to, duration: 0, isDummy: true }))
+  ];
+
+  console.group('[buildAOA] Clasificación de aristas');
+  edges.forEach(e => {
+    if (e.isDummy) {
+      console.log(`%c FICTICIA   nodo ${e.from} → nodo ${e.to}`, 'color:#9ca3af');
+    } else {
+      console.log(`%c REAL  "${e.name}"  dur=${e.duration}  nodo ${e.from} → nodo ${e.to}`, 'color:#818cf8;font-weight:700');
+    }
+  });
+  console.groupEnd();
+
+  const nodeSet = new Set();
+  edges.forEach(e => { nodeSet.add(e.from); nodeSet.add(e.to); });
+  const sorted = [...nodeSet].sort((a, b) => a - b);
+  const remap = {}; let counter = 1;
+  remap[SRC] = counter++;
+  sorted.filter(n => n !== SRC && n !== SINK).forEach(n => { remap[n] = counter++; });
+  remap[SINK] = counter;
+  edges.forEach(e => { e.from = remap[e.from]; e.to = remap[e.to]; });
+  return edges;
+}
+
+/* ─── PERT CALCULATION ───────────────────────────────── */
+function calculatePERT(edges) {
+  const nodeSet = new Set();
+  edges.forEach(e => { nodeSet.add(e.from); nodeSet.add(e.to); });
+  const nodes = [...nodeSet].sort((a, b) => a - b);
+
+  const out = {}, inc = {};
+  nodes.forEach(n => { out[n] = []; inc[n] = []; });
+  edges.forEach(e => { out[e.from].push(e); inc[e.to].push(e); });
+
+  const inDeg = {};
+  nodes.forEach(n => inDeg[n] = 0);
+  edges.forEach(e => inDeg[e.to]++);
+  let q = nodes.filter(n => inDeg[n] === 0).sort((a, b) => a - b);
+  const topo = [];
+  while (q.length) {
+    q.sort((a, b) => a - b);
+    const n = q.shift(); topo.push(n);
+    out[n].forEach(e => { if (--inDeg[e.to] === 0) q.push(e.to); });
+  }
+  if (topo.length !== nodes.length) { alert('El grafo contiene ciclos. PERT requiere un grafo acíclico.'); return null; }
+
+  const ES = {};
+  nodes.forEach(n => ES[n] = 0);
+  topo.forEach(n => out[n].forEach(e => { const v = ES[n] + e.duration; if (v > ES[e.to]) ES[e.to] = v; }));
+
+  const startNode = topo[0], endNode = topo[topo.length - 1];
+  const T = ES[endNode];
+
+  const LS = {};
+  nodes.forEach(n => LS[n] = T);
+  [...topo].reverse().forEach(n => out[n].forEach(e => { const v = LS[e.to] - e.duration; if (v < LS[n]) LS[n] = v; }));
+
+  const richEdges = edges.map(e => {
+    const fl = r2(LS[e.to] - ES[e.from] - e.duration);
+    return { ...e, ES_e: ES[e.from], EF_e: r2(ES[e.from]+e.duration), LS_e: r2(LS[e.to]-e.duration), LF_e: LS[e.to], float: fl, critical: Math.abs(fl) < 1e-9 };
+  });
+
+  const allPaths = [];
+  function dfs(n, nPath, aPath, dur) {
+    if (n === endNode) { allPaths.push({ nodes: [...nPath], acts: [...aPath], duration: r2(dur), slack: r2(T - dur) }); return; }
+    out[n].forEach(e => dfs(e.to, [...nPath, e.to], [...aPath, e], dur + e.duration));
+  }
+  dfs(startNode, [startNode], [], 0);
+  allPaths.sort((a, b) => a.slack - b.slack);
+  const critPaths = allPaths.filter(p => Math.abs(p.slack) < 1e-9);
+
+  const level = {};
+  nodes.forEach(n => level[n] = 0);
+  topo.forEach(n => out[n].forEach(e => { if (level[n] + 1 > level[e.to]) level[e.to] = level[n] + 1; }));
+
+  return { nodes, ES, LS, T, richEdges, allPaths, critPaths, level, startNode, endNode, out };
+}
+
+function r2(v) { return Math.round(v * 1000) / 1000; }
+
+/* ─── LAYOUT ─────────────────────────────────────────── */
+function computeLayout(nodes, level) {
+  const HS = 170, VS = 115, PAD = 80;
+  const groups = {};
+  nodes.forEach(n => { if (!groups[level[n]]) groups[level[n]] = []; groups[level[n]].push(n); });
+  const maxLvl = Math.max(...Object.keys(groups).map(Number));
+  const maxPL  = Math.max(...Object.values(groups).map(g => g.length));
+  const W = (maxLvl + 1) * HS + PAD * 2;
+  const H = Math.max(maxPL * VS + PAD * 2, 300);
+  const pos = {};
+  Object.entries(groups).forEach(([lvl, grp]) => {
+    const x = +lvl * HS + PAD;
+    grp.forEach((n, i) => { pos[n] = { x, y: (i + 1) * (H / (grp.length + 1)) }; });
+  });
+  return { pos, W, H };
+}
+
+/* ─── SVG DRAWING ────────────────────────────────────── */
+const NS = 'http://www.w3.org/2000/svg';
+const NR = 36;
+
+function svgEl(tag, attrs) {
+  const e = document.createElementNS(NS, tag);
+  Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+  return e;
+}
+function svgTxt(content, attrs) { const e = svgEl('text', attrs); e.textContent = content; return e; }
+function mkMarker(id, color) {
+  const m = svgEl('marker', { id, viewBox:'0 0 10 10', refX:'9', refY:'5', markerWidth:'7', markerHeight:'7', orient:'auto-start-reverse' });
+  m.appendChild(svgEl('path', { d:'M 0 0 L 10 5 L 0 10 z', fill: color }));
+  return m;
+}
+
+function drawDiagram(res) {
+  const { nodes, ES, LS, richEdges, level } = res;
+  const { pos, W, H } = computeLayout(nodes, level);
+
+  const svg = svgEl('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` });
+  const defs = svgEl('defs', {});
+  defs.appendChild(mkMarker('arr-n', '#818cf8'));
+  defs.appendChild(mkMarker('arr-c', '#f87171'));
+  defs.appendChild(mkMarker('arr-d', '#374151'));
+
+  // Glow filter for critical nodes
+  const flt = svgEl('filter', { id: 'glow', x: '-30%', y: '-30%', width: '160%', height: '160%' });
+  const blur = svgEl('feGaussianBlur', { stdDeviation: '3', result: 'coloredBlur' });
+  const merge = svgEl('feMerge', {});
+  const mn1 = svgEl('feMergeNode', { in: 'coloredBlur' });
+  const mn2 = svgEl('feMergeNode', { in: 'SourceGraphic' });
+  merge.appendChild(mn1); merge.appendChild(mn2);
+  flt.appendChild(blur); flt.appendChild(merge);
+  defs.appendChild(flt);
+  svg.appendChild(defs);
+
+  const groups = {};
+  richEdges.forEach(e => { const k = `${e.from}-${e.to}`; if (!groups[k]) groups[k] = []; groups[k].push(e); });
+
+  const eLayer = svgEl('g', {});
+  Object.values(groups).forEach(grp => grp.forEach((e, idx) => drawEdge(eLayer, e, pos, grp.length, idx)));
+  svg.appendChild(eLayer);
+
+  const nLayer = svgEl('g', {});
+  nodes.forEach(n => {
+    const crit = Math.abs(LS[n] - ES[n]) < 1e-9;
+    drawNode(nLayer, pos[n].x, pos[n].y, n, ES[n], LS[n], crit);
+  });
+  svg.appendChild(nLayer);
+
+  document.getElementById('svgWrap').innerHTML = '';
+  document.getElementById('svgWrap').appendChild(svg);
+}
+
+function drawEdge(parent, e, pos, total, idx) {
+  const p1 = pos[e.from], p2 = pos[e.to];
+  let color, sw, markerId, dashArray;
+
+  if (e.isDummy) {
+    color = '#374151'; sw = 1.3; markerId = 'arr-d'; dashArray = '5,4';
+    console.log(`%c[drawEdge] FICTICIA   nodo ${e.from} → nodo ${e.to}`, 'color:#9ca3af');
+  } else if (e.critical) {
+    color = '#f87171'; sw = 2.5; markerId = 'arr-c'; dashArray = null;
+    console.log(`%c[drawEdge] CRÍTICA    "${e.name}"  nodo ${e.from} → nodo ${e.to}`, 'color:#f87171;font-weight:700');
+  } else {
+    color = '#818cf8'; sw = 1.8; markerId = 'arr-n'; dashArray = null;
+    console.log(`%c[drawEdge] NORMAL     "${e.name}"  nodo ${e.from} → nodo ${e.to}`, 'color:#818cf8');
+  }
+
+  const dx = p2.x - p1.x, dy = p2.y - p1.y;
+  const d  = Math.sqrt(dx*dx + dy*dy) || 1;
+  const ux = dx/d, uy = dy/d, px = -uy, py = ux;
+  const sx = p1.x + ux * NR, sy = p1.y + uy * NR;
+  const ex = p2.x - ux * (NR + 9), ey = p2.y - uy * (NR + 9);
+  const off = (idx - (total - 1) / 2) * 28;
+  const cx  = (sx + ex) / 2 + px * off;
+  const cy  = (sy + ey) / 2 + py * off;
+
+  const g = svgEl('g', {});
+  const pAttrs = { d: `M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}`, fill: 'none', stroke: color, 'stroke-width': sw, 'marker-end': `url(#${markerId})` };
+  if (e.critical) pAttrs.filter = 'url(#glow)';
+  if (dashArray) pAttrs['stroke-dasharray'] = dashArray;
+  g.appendChild(svgEl('path', pAttrs));
+
+  if (!e.isDummy) {
+    const label = `${e.name}  (${e.duration})`;
+    const lw = label.length * 7 + 10;
+    const lx = cx, ly = cy - 10;
+    g.appendChild(svgEl('rect', { x: lx-lw/2, y: ly-14, width: lw, height: 18, rx: 4, fill: '#0f1117', stroke: color, 'stroke-width': '1', opacity: '0.95' }));
+    g.appendChild(svgTxt(label, { x: lx, y: ly, 'text-anchor': 'middle', 'font-size': '12', 'font-weight': e.critical ? '700' : '500', fill: color, 'font-family': 'Inter, sans-serif' }));
+    if (!e.critical) {
+      g.appendChild(svgTxt(`h=${e.float}`, { x: lx, y: ly+15, 'text-anchor': 'middle', 'font-size': '10', fill: '#4b5563', 'font-family': 'Inter, sans-serif' }));
+    }
+  }
+  parent.appendChild(g);
+}
+
+function drawNode(parent, x, y, n, early, late, critical) {
+  const r = NR;
+  const sc = critical ? '#f87171' : '#7c3aed';
+  const sw = critical ? 3 : 2;
+  const g  = svgEl('g', {});
+
+  // Shadow
+  g.appendChild(svgEl('circle', { cx: x+2, cy: y+2, r, fill: 'rgba(0,0,0,0.35)' }));
+  // Right half — late bg
+  g.appendChild(svgEl('path', { d: `M ${x} ${y-r} A ${r} ${r} 0 0 1 ${x} ${y+r} Z`, fill: critical ? 'rgba(248,113,113,0.12)' : 'rgba(52,211,153,0.07)' }));
+  // Left half
+  g.appendChild(svgEl('path', { d: `M ${x} ${y-r} A ${r} ${r} 0 0 0 ${x} ${y+r} Z`, fill: '#1e2240' }));
+  // Border
+  const circleAttrs = { cx: x, cy: y, r, fill: 'none', stroke: sc, 'stroke-width': sw };
+  if (critical) circleAttrs.filter = 'url(#glow)';
+  g.appendChild(svgEl('circle', circleAttrs));
+  // Dividers
+  g.appendChild(svgEl('line', { x1: x, y1: y-r+3, x2: x, y2: y+r-3, stroke: '#2a2d3e', 'stroke-width': '1' }));
+  g.appendChild(svgEl('line', { x1: x, y1: y, x2: x+r-3, y2: y, stroke: '#2a2d3e', 'stroke-width': '1' }));
+  // Node number
+  g.appendChild(svgTxt(n, { x: x-r/2, y: y+5, 'text-anchor': 'middle', 'font-size': '15', 'font-weight': '800', fill: 'white', 'font-family': 'Inter, sans-serif' }));
+  // Early
+  g.appendChild(svgTxt(early, { x: x+r/2+1, y: y-4, 'text-anchor': 'middle', 'font-size': '11', 'font-weight': '700', fill: '#34d399', 'font-family': 'Inter, sans-serif' }));
+  // Late
+  g.appendChild(svgTxt(late,  { x: x+r/2+1, y: y+15, 'text-anchor': 'middle', 'font-size': '11', 'font-weight': '700', fill: '#f87171', 'font-family': 'Inter, sans-serif' }));
+
+  parent.appendChild(g);
+}
+
+/* ─── RESULTS ────────────────────────────────────────── */
+function showResults(res) {
+  const panel = document.getElementById('resultsPanel');
+  panel.classList.add('visible');
+  panel.classList.remove('collapsed');
+  document.getElementById('resToggle').innerHTML =
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6,9 12,15 18,9"/></svg>';
+
+  const fi = document.getElementById('floatInfo');
+  fi.style.display = 'flex';
+  document.getElementById('fiDuration').textContent = res.T;
+  document.getElementById('fiCrit').textContent     = res.critPaths.length;
+  document.getElementById('fiRoutes').textContent   = res.allPaths.length;
+
+  document.getElementById('handleStats').innerHTML =
+    `<span class="rhs-item">Duración: <strong>${res.T}</strong></span>` +
+    `<span class="rhs-item">C. Críticos: <strong style="color:var(--crit)">${res.critPaths.length}</strong></span>` +
+    `<span class="rhs-item">Rutas: <strong>${res.allPaths.length}</strong></span>`;
+
+  document.getElementById('nodeTbody').innerHTML = res.nodes.map(n => {
+    const sl = r2(res.LS[n] - res.ES[n]);
+    const cr = Math.abs(sl) < 1e-9;
+    return `<tr class="${cr?'crit':''}">
+      <td><strong>${n}</strong></td>
+      <td class="ve">${res.ES[n]}</td>
+      <td class="vl">${res.LS[n]}</td>
+      <td class="vb">${sl}</td>
+      <td><span class="badge ${cr?'badge-crit':'badge-ok'}">${cr?'Crít.':'OK'}</span></td>
+    </tr>`;
+  }).join('');
+
+  const realEdges = res.richEdges.filter(e => !e.isDummy);
+  document.getElementById('actTbody').innerHTML = realEdges.map(e =>
+    `<tr class="${e.critical?'crit':''}">
+      <td><strong>${esc(e.name)}</strong></td>
+      <td>${e.duration}</td>
+      <td class="ve">${e.ES_e}</td>
+      <td class="ve">${e.EF_e}</td>
+      <td class="vl">${e.LS_e}</td>
+      <td class="vl">${e.LF_e}</td>
+      <td class="vb" style="color:${e.critical?'var(--crit)':'var(--ok)'}">${e.float}${e.critical?' &#9733;':''}</td>
+    </tr>`
+  ).join('');
+
+  document.getElementById('pathsGrid').innerHTML = res.allPaths.map((p, i) => {
+    const cr = Math.abs(p.slack) < 1e-9;
+    const actNames = p.acts.filter(e => !e.isDummy).map(e => e.name).join(' → ');
+    return `<div class="path-card ${cr?'crit':''}">
+      <div class="path-head">
+        <span class="path-title ${cr?'crit':''}">Ruta ${i+1}</span>
+        ${cr ? '<span class="path-badge">Crítica</span>' : ''}
+      </div>
+      <div class="path-meta">
+        <span>Dur: <strong>${p.duration}</strong></span>
+        <span>Holgura: <strong style="color:${cr?'var(--crit)':'var(--ok)'}">${p.slack}</strong></span>
+      </div>
+      <div class="path-nodes">${esc(actNames)||'—'}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ─── RESULTS PANEL TOGGLE & RESIZE ─────────────────── */
+function toggleResults() {
+  const panel = document.getElementById('resultsPanel');
+  const collapsed = panel.classList.toggle('collapsed');
+  document.getElementById('resToggle').innerHTML = collapsed
+    ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18,15 12,9 6,15"/></svg>'
+    : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6,9 12,15 18,9"/></svg>';
+}
+
+(function initResize() {
+  let dragging = false, startY = 0, startH = 0;
+  const handle = document.getElementById('resHandle');
+
+  handle.addEventListener('mousedown', function(e) {
+    if (e.target.closest('.res-toggle')) return;
+    const panel = document.getElementById('resultsPanel');
+    if (panel.classList.contains('collapsed')) return;
+    dragging = true;
+    startY = e.clientY;
+    startH = panel.offsetHeight;
+    document.body.style.cursor = 'ns-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', function(e) {
+    if (!dragging) return;
+    const panel = document.getElementById('resultsPanel');
+    const delta = startY - e.clientY;
+    const newH  = Math.max(120, Math.min(startH + delta, window.innerHeight * 0.72));
+    panel.style.height = newH + 'px';
+  });
+
+  document.addEventListener('mouseup', function() {
+    if (!dragging) return;
+    dragging = false;
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  });
+})();
+
+/* ─── MAIN ───────────────────────────────────────────── */
+function run() {
+  if (!activities.length) { alert('Agrega al menos una actividad.'); return; }
+  const edges = buildAOA(activities);
+  if (!edges) return;
+  const res = calculatePERT(edges);
+  if (!res) return;
+  drawDiagram(res);
+  showResults(res);
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') addActivity();
+});
+</script>
+</body>
+</html>
